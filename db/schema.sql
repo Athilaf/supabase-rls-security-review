@@ -60,17 +60,20 @@ RETURNS void
 LANGUAGE plpgsql
 SECURITY DEFINER
 AS $$
+DECLARE
+    current_balance bigint;
 BEGIN
     IF (SELECT user_id FROM wallets WHERE id = from_wallet) <> auth.uid() THEN
         RAISE EXCEPTION 'not authorized to debit wallet %', from_wallet;
     END IF;
 
-    UPDATE wallets SET balance_cents = balance_cents - amount_cents WHERE id = from_wallet;
-    UPDATE wallets SET balance_cents = balance_cents + amount_cents WHERE id = to_wallet;
-
-    IF (SELECT balance_cents FROM wallets WHERE id = from_wallet) < 0 THEN
+    SELECT balance_cents INTO current_balance FROM wallets WHERE id = from_wallet;
+    IF current_balance < amount_cents THEN
         RAISE EXCEPTION 'insufficient funds in wallet %', from_wallet;
     END IF;
+
+    UPDATE wallets SET balance_cents = balance_cents - amount_cents WHERE id = from_wallet;
+    UPDATE wallets SET balance_cents = balance_cents + amount_cents WHERE id = to_wallet;
 END;
 $$;
 
